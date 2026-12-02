@@ -1,5 +1,16 @@
 # 配置助手
 
+## Contents
+
+- 执行流程（7 步：检查→选择位置→基础配置→代理→信源→可选功能→确认）
+- 配置总览（功能速查表）
+- 1. 微信公众号 API
+- 1. 写作质量工具（Humanizer + StopSlop 合并）
+- 1. 图片生成（Agnes + SenseNova 合并）
+- 1. Reddit 信源（选题扩展）
+- 快速检查清单
+- 配置文件模板
+
 首次使用或需要配置新功能时，引导用户完成前置准备。按需配置，不是所有功能都需要。
 
 ## 执行流程
@@ -21,12 +32,17 @@
 | 功能 | 状态 | 说明 |
 |------|------|------|
 | 公众号 API | ✅ 已配置 / ❌ 未配置 | AppID + Secret，发布必需 |
+| 个人认证 | ✅ 已认证 / ❌ 未认证 | 影响能否 API 发布 |
 | Humanizer | ✅ 已安装 / ❌ 未安装 | 去 AI 痕迹，可选 |
 | StopSlop | ✅ 已安装 / ❌ 未安装 | 写作质量打磨，可选 |
 | Agnes AI | ✅ 已配置 / ❌ 未配置 | 图片生成，可选 |
-| Wechatsync | ✅ 已配置 / ❌ 未配置 | 多平台同步，可选 |
+| SenseNova | ✅ 已配置 / ❌ 未配置 | 图片生成（Agnes 备选），可选 |
 | Reddit 信源 | ✅ 已配置 / ❌ 未配置 | 选题扩展，可选 |
+| 配置版本 | ✅ 当前 / ⚠️ 过旧 | 低于当前版本时建议更新配置 |
 ```
+
+检测 SenseNova 配置状态：检查 `sensenova_api_key` 是否存在。
+检测配置版本：读取 `config_schema_version` 字段，与「配置版本历史」中的当前版本比对。不存在或低于当前版本则标记为过旧。
 
 检测 Humanizer/StopSlop 安装状态：检查 skill 安装目录下是否存在 `humanizer` / `stop-slop` 文件夹。
 检测 Reddit 配置状态：执行 `which rdt` 检查 rdt-cli 是否安装，再检查 `topic_sources` 中是否包含 Reddit。
@@ -51,9 +67,11 @@
 如果公众号 API 未配置，优先引导配置（发布功能依赖它）。
 
 同时确认以下基础字段（未配置时询问）：
+
 - `author`："文章作者名是什么？创建草稿时会自动填入。"
 - `default_comment`："默认开启评论吗？（1=开，0=关）"
 - `default_fans_only_comment`："默认仅粉丝可评论吗？（1=是，0=否）"
+- `verified`："公众号是否完成了个人认证？这决定发布走 API 自动发布还是引导去后台手动发布。大多数个人订阅号没有认证。"
 
 ### 第 4 步：询问代理地址
 
@@ -66,6 +84,7 @@
 ```
 
 用户提供地址（如 `127.0.0.1:7890`）→ 写入：
+
 ```json
 "proxy": {
   "http": "http://127.0.0.1:7890",
@@ -74,6 +93,7 @@
 ```
 
 用户说没有 → 写入：
+
 ```json
 "proxy": {
   "http": "",
@@ -105,13 +125,13 @@
 - Humanizer："要安装 Humanizer 来消除 AI 写作痕迹吗？基于维基百科 AI 写作特征检测，支持声音校准。"
 - StopSlop："要安装 StopSlop 来提升文章质量吗？它是一套专业的写作打磨规则，配合 Humanizer 效果更好。"
 - Agnes AI："要配置 AI 图片生成吗？可以一句话生成配图。"
-- SenseNova："Agnes 不稳定的话，要同时配置 SenseNova 作为备选图片生成方案吗？擅长信息图。"
-- Wechatsync："要配置多平台同步吗？可以把文章一键同步到知乎、掘金等 24 平台。"
+- SenseNova："要同时配置 SenseNova 作为备选图片生成方案吗？默认使用 U1.5 Lite 模型（新一代图片生成），也可切换 U1 Fast（擅长信息图）。"
 - Reddit："要接入 Reddit 作为选题信源吗？信息差大、时效性强。需要在浏览器登录 Reddit。"
 
 用户说"要"→ 引导配置；说"不要"→ 跳过，不打扰；说"已经装过了"→ 跳过安装，验证可用即可。
 
 **Skill 安装位置：** 用户说要安装 Humanizer 或 StopSlop 时，询问安装位置：
+
 ```
 安装到哪里？
 1. 当前项目 — 只对当前项目生效
@@ -127,278 +147,95 @@
 
 配置完成后，再次运行检查，展示最终状态。
 
+确保 `config_schema_version` 已写入配置文件且为最新版本号。如果用户是从旧版本升级，在配置完成后写入此字段，标记配置已更新到最新版本。
+
 ## 配置总览
 
-> 💡 以下功能章节按配置依赖排序，与上方执行流程的步骤编号不对应。
+> 以下功能按配置依赖排序。不配置不影响核心写作功能，只会缺少对应能力。
 
-| 功能 | 是否必须 | 需要什么 |
-|------|---------|---------|
-| 写文章、打磨、排版 | ✅ 必须 | 无，开箱即用 |
-| 发布到公众号 | 推荐 | 微信公众号 AppID + Secret |
-| 去 AI 痕迹 | 可选 | Humanizer skill |
-| 写作质量打磨 | 可选 | StopSlop skill |
-| AI 生成配图 | 可选 | Agnes AI API Key 和/或 SenseNova API Key |
-| 同步到其他平台 | 可选 | Wechatsync CLI + Chrome 扩展 |
-| Reddit 选题信源 | 可选 | rdt-cli + Chrome 登录 Reddit |
+| 功能 | 必须 | 需要什么 |
+| ------ | ------ | --------- |
+| 写文章、打磨、排版 | ✅ | 无，开箱即用 |
+| 发布到公众号 | 推荐 | AppID + Secret |
+| 去 AI 痕迹 + 打磨质量 | 可选 | Humanizer / StopSlop skill |
+| 图片生成 | 可选 | Agnes / SenseNova API Key |
+| Reddit 选题 | 可选 | rdt-cli + Chrome 登录 |
 
 > 💡 选题时的信源连通性由 AI 自动探测并缓存到 `config/connectivity.json`，无需手动配置。
 
+---
+
 ## 1. 微信公众号 API
 
-用于：自动创建草稿、发布文章、查询数据统计。
+用于自动创建草稿、发布文章、查询数据统计。
 
-> ⚠️ 注意：发布 API 需要公众号完成**个人认证**才能使用。未认证的公众号只能创建草稿，发布需手动操作。
+> ⚠️ 发布需公众号完成**个人认证**，否则报 `48001 api unauthorized`。未认证时只能创建草稿，发布需去后台手动操作。大多数个人订阅号没有认证，这是正常情况。
 
-### 获取方式
+**获取：** 微信公众平台 → 我的业务与服务 → 公众号 → 开发密钥
 
-1. 登录 [微信公众平台](https://developers.weixin.qq.com/console/index?tab1=business&tab2=dev)
-2. 我的业务与服务 → 公众号
-3. 开发密钥，获取 **开发者ID(AppID)** 和 **开发者密码(AppSecret)**
-
-### 填入配置
-
-配置文件在第 2 步已确定保存位置，直接编辑对应路径的 `config/wxmp.json`：
-```json
-{
-  "appid": "你的AppID",
-  "secret": "你的AppSecret"
-}
-```
-
-### 验证
-
-```bash
-bash scripts/wx-auth.sh
-```
-
-输出 `✅ access_token 获取成功` 即配置正确。
-
-### 常见问题
-
-- `invalid appid` — AppID 填错了，检查是否有多余空格
-- `invalid secret` — AppSecret 填错了
-- `ip not in whitelist` — 需要在公众号后台配置 IP 白名单
-
-### 没有 API 也能用
-
-不配置 API 时，写文章、打磨、排版都正常工作。只有发布环节需要手动操作：去公众号后台粘贴 HTML 内容。
-
-## 2. Humanizer（去 AI 痕迹）
-
-用于：消除 AI 写作的 30 种已知模式（基于维基百科 AI 写作特征检测）。支持声音校准，能匹配用户的个人写作风格。不安装时使用内置的简化版去 AI 味规则。
-
-### 安装方式
-
-```bash
-npx skills add blader/humanizer -y          # 当前项目
-npx skills add blader/humanizer -g -y       # 全局（需指定 Agent 或用 --all）
-```
-
-> 具体命令由第 6 步用户选择的安装位置决定，不要直接复制上面的命令。
-
-### 验证
-
-安装后检查 skill 目录下存在 `humanizer` 文件夹即可。
-
-### 没有 Humanizer 也能用
-
-不安装时，打磨阶段使用内置的 4 轮去 AI 味检查（特征词 → 结构 → 风格 → 人味）。效果够用，Humanizer 是锦上添花。
-
-## 3. StopSlop（写作质量打磨）
-
-用于：用 8 条写作原则 + 12 项快速检查打磨文章质量，配合 Humanizer 效果更好。不安装时使用内置规则。
-
-### 安装方式
-
-```bash
-npx skills add hardikpandya/stop-slop -y    # 当前项目
-npx skills add hardikpandya/stop-slop -g -y # 全局（需指定 Agent 或用 --all）
-```
-
-> 具体命令由第 6 步用户选择的安装位置决定，不要直接复制上面的命令。
-
-### 验证
-
-安装后检查 skill 目录下存在 `stop-slop` 文件夹即可。
-
-### 没有 StopSlop 也能用
-
-不安装时，打磨阶段使用内置的文章体检报告（5 维度评分）。效果够用，StopSlop 是锦上添花。
-
-## 4. Agnes AI（图片生成）
-
-用于：根据文字描述自动生成配图。
-
-### 获取方式
-
-1. 访问 [Agnes AI](https://agnes-ai.com/)
-2. 注册账号，获取 API Key
-
-### 填入配置
-
-编辑 `config/wxmp.json`，添加 `agnes_api_key`：
-```json
-{
-  "appid": "...",
-  "secret": "...",
-  "agnes_api_key": "你的Agnes API Key"
-}
-```
-
-### 验证
-
-```bash
-bash scripts/wx-generate-image.sh --prompt "一只猫" --size 512x512
-```
-
-输出图片路径即配置正确。
-
-### 没有 Agnes 也能用
-
-不配置时，配图环节需要用户自己提供图片，或手动在文章中标注图片位置后续补充。
-
-## 5. SenseNova（图片生成备选方案）
-
-用于：信息图 (Infographics) 生成，基于 SenseNova U1 Fast 模型。Agnes 不稳定时的备选方案。
-
-### 获取方式
-
-1. 访问 [SenseNova](https://sensenova.cn/)
-2. 注册账号，获取 API Key
-
-### 填入配置
-
-编辑 `config/wxmp.json`，添加 `sensenova_api_key`：
-```json
-{
-  "appid": "...",
-  "secret": "...",
-  "sensenova_api_key": "你的SenseNova API Key"
-}
-```
-
-### 验证
-
-```bash
-bash scripts/wx-generate-image-sensenova.sh --prompt "一张简单的测试图"
-```
-
-输出图片路径即配置正确。
-
-### 与 Agnes 的关系
-
-两者都是可选的图片生成方案，配置任一即可。优先使用 Agnes，Agnes 失败时自动切换到 SenseNova。两者都未配置时，配图需要用户手动提供。
-
-## 6. Wechatsync（多平台同步）
-
-用于：把公众号文章同步到知乎、掘金、CSDN 等 24 平台的草稿箱。
-
-### 获取方式
-
-**第一步：安装 CLI**
-```bash
-npm install -g @wechatsync/cli
-```
-
-**第二步：安装 Chrome 扩展**
-
-在 Chrome 网上应用店搜索「文章同步助手」，或访问：
-https://chrome.google.com/webstore/detail/hchobocdmclopcbnibdnoafilagadion
-
-**第三步：登录目标平台**
-
-在浏览器里正常登录你要同步的平台（知乎、掘金、CSDN 等）。Wechatsync 使用浏览器已有的 Cookie，不需要额外授权。
-
-**第四步：获取 Token**
-
-在 Chrome 扩展设置中启用「MCP 连接」，记下 Token。
-
-### 配置同步平台
-
-首次同步时告诉 AI 你想同步到哪些平台，会自动写入 `config/wxmp.json`：
-```json
-{
-  "wechatsync_platforms": ["zhihu", "juejin", "csdn"]
-}
-```
-
-后续说"加一个 XXX 平台"即可更新。
-
-### 验证
-
-```bash
-export WECHATSYNC_TOKEN="你的token"
-wechatsync platforms --auth
-```
-
-显示各平台登录状态即配置正确。
-
-### 常见问题
-
-- CLI 连不上扩展 → 确认 Chrome 扩展已安装且「MCP 连接」已开启
-- 平台显示未登录 → 在浏览器里手动登录该平台
-- Token 不一致 → CLI 的 `WECHATSYNC_TOKEN` 要和扩展里设置的一致
-
-### 没有 Wechatsync 也能用
-
-不配置时，文章只发布到公众号。想发到其他平台需要手动复制粘贴。
-
-## 7. Reddit 信源（选题扩展）
-
-用于：从 Reddit 获取原始话题线索，信息差大、时效性强。
-
-### 配置流程
-
-AI 负责安装和配置，用户只需要在浏览器里登录 Reddit。
-
-**第一步：AI 安装 rdt-cli**
-
-安装包名为 `rdt-cli`，安装后的可执行命令为 `rdt`。
-
-```bash
-# 优先用 uv，没有 uv 则用 pipx
-uv tool install rdt-cli || pipx install rdt-cli
-```
-
-**第二步：用户登录 Reddit（需用户操作）**
-
-请用户在 Chrome 浏览器里登录 Reddit（https://www.reddit.com）。登录完成后告知 AI。
-
-**第三步：AI 执行登录验证**
-
-```bash
-rdt login
-```
-
-会自动读取 Chrome 的 Reddit 登录状态。输出成功即可。
-
-### 验证
-
-```bash
-rdt sub technology -n 1 --compact
-```
-
-能输出一条帖子内容即配置正确。
-
-**第四步：AI 写入配置**
-
-将 Reddit 添加到 `config/wxmp.json` 的 `topic_sources` 中：
+**填入 `config/wxmp.json`：**
 
 ```json
-{
-  "topic_sources": {
-    "tech": ["GitHub Trending", "Hacker News", "Product Hunt"],
-    "finance": ["TradingView", "CNBC", "Financial Times"],
-    "custom": ["Reddit r/technology", "Reddit r/worldnews"]
-  }
-}
+{ "appid": "你的AppID", "secret": "你的AppSecret" }
 ```
 
-默认添加 `r/technology` 和 `r/worldnews`，用户可以要求调整 subreddit。
+其他可选字段（`author`、`default_comment`、`default_fans_only_comment`）在第 3 步按需配置。
 
-### 没有 Reddit 也能用
+**验证：** `bash scripts/wx-auth.sh` → 输出 `✅ access_token 获取成功`
 
-不配置时，选题只用默认信源（GitHub Trending、Hacker News 等）。Reddit 是补充，不影响核心功能。
+**常见问题：**
+
+- `invalid appid` / `invalid secret` — 检查有无多余空格
+- `ip not in whitelist` — 在公众号后台配 IP 白名单
+- 没 API 也能用 — 写文打磨排版都正常，发布时手动去后台贴 HTML
+
+---
+
+## 2. 写作质量工具（可选）
+
+| 工具 | 作用 | 安装 | 验证 | 降级 |
+|------|------|------|------|------|
+| Humanizer | 消除 30 种 AI 写作模式，支持声音校准 | `npx skills add blader/humanizer` | 检查 skill 目录下有 `humanizer` 文件夹 | 用内置 4 轮去 AI 味检查（明 AI 味维度） |
+| StopSlop | 8 条写作原则 + 12 项快速检查 | `npx skills add hardikpandya/stop-slop` | 检查 skill 目录下有 `stop-slop` 文件夹 | 用内置体检报告 |
+
+> 执行顺序：Humanizer（去痕迹）→ StopSlop（打磨质量），配合使用效果最好。
+>
+> ⚠️ Humanizer 和 StopSlop 只覆盖「明 AI 味」维度。打磨阶段的「可预测性/抽象度」第 5 轮扫描（叙事占比 ≥ 70%、金句 ≤ 1、无元叙述，见 `wxmp-perplexity.md`）MUST 独立执行，装了工具也不能省。
+
+**关于安装位置：** 询问用户后决定：
+
+- 当前项目：`npx skills add <repo> -y`
+- 全局：`npx skills add <repo> -g -y`（或用 `--all` 装到所有 Agent）
+
+> 💡 `npx skills add` 需从 GitHub 下载，国内可能访问不了。卡住时配代理重试。
+
+---
+
+## 3. 图片生成（可选）
+
+| 方案 | 特点 | 获取 | 验证 |
+|------|------|------|------|
+| Agnes AI | 通用图片 | [agnes-ai.com](https://agnes-ai.com/) 注册获取 API Key | `bash scripts/wx-generate-image.sh --prompt "一只猫" --size 512x512` |
+| SenseNova | 信息图，Agnes 备选 | [sensenova.cn](https://sensenova.cn/) 注册获取 API Key | `bash scripts/wx-generate-image-sensenova.sh --prompt "一张简单的测试图"` |
+
+配置任一即可，优先 Agnes。在 `config/wxmp.json` 中添加对应 `agnes_api_key` / `sensenova_api_key`。
+
+两个都没配时：配图阶段需要用户自己提供图片，或用占位符标注位置后续补充。
+
+---
+
+## 4. Reddit 信源（选题扩展，可选）
+
+AI 负责安装和配置，用户只需在浏览器登录 Reddit。
+
+1. AI 安装 rdt-cli：`uv tool install rdt-cli || pipx install rdt-cli`
+2. **用户操作：** 在 Chrome 登录 [Reddit](https://www.reddit.com)
+3. AI 验证：`rdt login`（自动读取 Chrome 登录状态）
+4. AI 写入配置 `topic_sources.custom`，默认加入 `r/technology` 和 `r/worldnews`
+
+**验证：** `rdt sub technology -n 1 --compact` → 输出一条帖子即正确
+
+没配时：选题只用默认信源（GitHub Trending、Hacker News 等），不影响核心功能。
 
 ## 快速检查清单
 
@@ -410,13 +247,17 @@ rdt sub technology -n 1 --compact
 
 ```json
 {
+  "config_schema_version": 2,
   "appid": "wx1234567890abcdef",
   "secret": "your_app_secret_here",
+  "verified": false,
   "author": "你的公众号名称",
   "default_comment": 1,
   "default_fans_only_comment": 0,
   "agnes_api_key": "your_agnes_api_key_here",
-  "wechatsync_platforms": ["zhihu", "juejin", "csdn"],
+  "sensenova_api_key": "your_sensenova_api_key_here",
+  "sensenova_model": "sensenova-u1.5-lite",
+  "sensenova_prompt_extend": false,
   "proxy": {
     "http": "",
     "https": ""
@@ -430,13 +271,45 @@ rdt sub technology -n 1 --compact
 ```
 
 | 字段 | 说明 | 默认值 |
-|------|------|--------|
+| ------ | ------ | -------- |
 | `appid` | 公众号 AppID | 发布必需 |
 | `secret` | 公众号 AppSecret | 发布必需 |
+| `verified` | 是否完成个人认证（false=手动发布，true=可用 API 发布） | false |
 | `author` | 文章作者名，创建草稿时自动填入 | 空 |
 | `default_comment` | 是否开启评论（1=开，0=关） | 1 |
 | `default_fans_only_comment` | 是否仅粉丝可评论（1=是，0=否） | 0 |
 | `proxy` | 代理配置，含 `http` 和 `https` 两个字段，空则不走代理 | `{"http":"","https":""}` |
 | `agnes_api_key` | Agnes AI 图片生成 API Key | 可选 |
-| `wechatsync_platforms` | 多平台同步目标列表 | 可选 |
+| `sensenova_api_key` | SenseNova 图片生成 API Key（Agnes 备选） | 可选 |
+| `sensenova_model` | SenseNova 模型 ID：`sensenova-u1.5-lite`（默认，新一代图片生成）或 `sensenova-u1-fast`（信息图） | `sensenova-u1.5-lite` |
+| `sensenova_prompt_extend` | 是否开启 SenseNova 自动提示词润色（`true`=开启，`false`=保持原样） | `false` |
+| `config_schema_version` | 配置文件版本号，用于检测是否需要更新配置 | `2` |
+| `obsidian_vault_path` | Obsidian 库根目录的**绝对路径**，所有文章产出写到这里 | 空（未配置时 MUST 询问用户） |
+| `obsidian_folder` | 库内公众号文章子目录（相对 vault 根） | `11-公众号` |
+| `obsidian_images_folder` | 库内文章配图子目录 | `11-公众号/images` |
 | `topic_sources` | 选题信源，对象结构：`tech`（科技）、`finance`（财经）、`custom`（自定义），每个字段是字符串数组。`custom` 用于 Reddit 等扩展信源 | 见示例 |
+
+### 产出目录（重要）
+
+文章的 HTML 终稿和 Markdown 正文 MUST 写入 **Obsidian 库**，通过 **Obsidian MCP** 写入：
+
+```text
+{obsidian_vault_path}/{obsidian_folder}/{YYYY-MM-DD}-{标题关键词}.html
+```
+
+> ❌ **NEVER 写进 skill 目录下的 `output/`** —— 会污染 skill（升级/重新安装时丢失），且与你已有的知识库割裂。
+>
+> 写入方式：`obsidian_vault_write`，`path` 为**相对 vault 根**（如 `11-公众号/2026-06-05-xxx.html`）。
+> 发布脚本（`wx-draft.sh --content`）用**绝对路径**，两者路径基准不同，别搞混。
+
+---
+
+## 配置版本历史
+
+当前版本：**v2**
+
+| 版本 | 变更内容 | 需要操作 |
+|------|---------|---------|
+| v1 → v2 | 新增 `sensenova_model`（默认 U1.5 Lite）、`sensenova_prompt_extend`、`config_schema_version` 字段 | 运行配置助手，选择是否启用新模型和提示词润色 |
+
+> 当检测到 `config_schema_version` 缺失或低于当前版本时，提示用户更新配置。更新后写入最新版本号，不再重复提示。

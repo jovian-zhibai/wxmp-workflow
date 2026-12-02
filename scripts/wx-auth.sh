@@ -9,7 +9,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
-# 配置文件查找：当前目录优先，skill 目录兜底
+# 加载 proxy 支持（共享 wx-proxy.sh）
+source "$SCRIPT_DIR/wx-proxy.sh" 2>/dev/null || true
+: "${CURL_EXTRA_ARGS:=}"
+if [ "$#" -gt 0 ]; then wx_proxy_resolve "$@"; fi
+: "${CURL_EXTRA_ARGS:=}"
+
+# 配置文件查找：当前目录优先，skill 目录兑底
 if [ -f "$PWD/config/wxmp.json" ]; then
   CONFIG_FILE="$PWD/config/wxmp.json"
 else
@@ -49,7 +55,7 @@ if [ -f "$TOKEN_CACHE" ]; then
 fi
 
 # 请求新 token
-RESPONSE=$(curl -s "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${APPID}&secret=${SECRET}")
+RESPONSE=$(curl -s $CURL_EXTRA_ARGS "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${APPID}&secret=${SECRET}")
 
 if [ -z "$RESPONSE" ]; then
   echo "❌ 获取 token 失败: 服务器无响应" >&2

@@ -6,7 +6,14 @@
 
 set -euo pipefail
 
+
+# 加载 proxy 支持（共享 wx-proxy.sh）
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+source "$SCRIPT_DIR/wx-proxy.sh" 2>/dev/null || true
+: "${CURL_EXTRA_ARGS:=}"
+if [ "$#" -gt 0 ]; then wx_proxy_resolve "$@"; fi
+: "${CURL_EXTRA_ARGS:=}"
 
 IMAGE_PATH="${1:-}"
 TYPE="${2:-image}"
@@ -32,7 +39,7 @@ fi
 ACCESS_TOKEN=$(bash "$SCRIPT_DIR/wx-auth.sh")
 
 # 上传素材
-RESPONSE=$(curl -s \
+RESPONSE=$(curl -s $CURL_EXTRA_ARGS \
   -X POST \
   "https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=${ACCESS_TOKEN}&type=${TYPE}" \
   -F "media=@${IMAGE_PATH}")

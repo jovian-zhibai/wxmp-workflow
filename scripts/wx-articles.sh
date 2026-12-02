@@ -15,7 +15,14 @@
 
 set -euo pipefail
 
+
+# 加载 proxy 支持（共享 wx-proxy.sh）
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+source "$SCRIPT_DIR/wx-proxy.sh" 2>/dev/null || true
+: "${CURL_EXTRA_ARGS:=}"
+if [ "$#" -gt 0 ]; then wx_proxy_resolve "$@"; fi
+: "${CURL_EXTRA_ARGS:=}"
 
 # 解析参数
 COUNT=20
@@ -24,6 +31,9 @@ NO_CONTENT=1
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --proxy) curl_proxy_arg="$2"; shift 2 ;;
+    --proxy=*) curl_proxy_arg="${1#--proxy=}"; shift ;;
+    --no-proxy) curl_no_proxy=1; shift ;;
     --count)   COUNT="$2"; shift 2 ;;
     --offset)  OFFSET="$2"; shift 2 ;;
     --content) NO_CONTENT=0; shift ;;
@@ -44,7 +54,7 @@ fi
 ACCESS_TOKEN=$(bash "$SCRIPT_DIR/wx-auth.sh")
 
 # 查询已发布文章
-RESPONSE=$(curl -s \
+RESPONSE=$(curl -s $CURL_EXTRA_ARGS \
   -X POST \
   "https://api.weixin.qq.com/cgi-bin/freepublish/batchget?access_token=${ACCESS_TOKEN}" \
   -H "Content-Type: application/json" \

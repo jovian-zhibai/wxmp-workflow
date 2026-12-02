@@ -1,0 +1,108 @@
+# 配图
+
+## Contents
+
+- 风格生成（每篇文章专属）
+- 加图时机
+- 图片来源
+- 图片内容限制
+- 图片上传
+- 图片规格
+
+## 风格生成
+
+图片类型分两种：
+
+| 图片类型 | 策略 | 适用场景 |
+|---------|------|---------|
+| **直接型** | 简单 prompt，不读 style-generator。直接描述"要画什么"+ 约束 | 证据截图、数据图表、步骤截图、产品界面 |
+| **概念型** | 先读 `references/wxmp-style-generator.md` 创造风格，再用风格+内容构造 prompt | 开头配图、概念隐喻、案例故事、结尾引导图 |
+
+判断标准：展示事实走直接型，解释概念走风格生成。
+
+一篇文章可以两种都有——数据截图直接出，概念配图走风格。同一套风格只应用于概念型图片。
+
+## 什么时候该加图
+
+| 位置 | 作用 | 适合的文章类型 |
+|------|------|---------------|
+| 开头配图 | 吸引注意力，制造氛围 | 所有类型 |
+| 证据截图 | 条件允许时截图增加可信度（见下方限制） | 分析/预测、观点/评论、深度长文 |
+| 数据图表 | 让数据更直观 | 深度长文、观点/评论 |
+| 步骤截图 | 让教程更清晰 | 教程/干货 |
+| 案例配图 | 让故事更生动 | 故事/案例 |
+| 结尾引导图 | 引导关注/转发 | 所有类型 |
+
+**截图（谨慎使用）。** 涉及事实性内容（发布会信息、官方公告、数据图表）时，截图能增加可信度。但浏览器长截图效果往往很差。只在以下条件**全部**满足时才用：
+- 目标页面内容在一屏内可见（不需要滚动）
+- 页面布局干净、无弹窗、无广告
+- 能通过 `WebFetch` 或用户提供的链接可靠获取
+
+不满足条件时，用风格生成的插画代替截图。
+
+## 图片来源
+
+1. **用户自己提供** — 最常见，用户发图片文件过来
+2. **从素材中提取** — 调研阶段搜集的文章中的图片（注意版权）
+3. **AI 生成** — 根据图片类型走不同策略：
+   - **直接型**（数据图表、步骤图、产品界面）：简单 prompt，不读 style-generator
+   - **概念型**（开头配图、隐喻、案例、结尾引导）：先读 `references/wxmp-style-generator.md` 创造风格，再用风格+内容构造 prompt
+4. **用占位符标注** — 暂时没有合适的图，先用文字标注位置
+
+## 图片内容限制
+
+**所有配图都不能出现真人、不能包含任何文字（图像模型生成的中文都是乱码）、不能画图表/流程图。** 动画、插画、卡通人物不受限。
+
+- AI 生成图片时，prompt 末尾加 `no real people, no human faces, no text, no labels, no chart, no diagram`
+- 从网上找图时，排除含真人照片的素材
+- 封面图同样适用以上规则
+
+## AI 图片生成
+
+prompt 格式 = 视觉描述 + 场景 + 底线。优先 Agnes，失败切 SenseNova：
+
+```bash
+bash scripts/wx-generate-image.sh \
+  --prompt "Warm orange and golden yellow tones, soft light from above. A ladder extends from bottom center up into soft clouds. no real people, no human faces, no text, no labels, no chart, no diagram" \
+  --size 1024x768
+
+bash scripts/wx-generate-image-sensenova.sh \
+  --prompt "Warm orange and golden yellow tones, soft light from above. A ladder extends from bottom center up into soft clouds. no real people, no human faces, no text, no labels, no chart, no diagram" \
+  --size 2720x1536
+```
+
+SenseNova 支持 `--model` 切换（默认 `sensenova-u1.5-lite`，可选 `sensenova-u1-fast`），配置见 `config/wxmp.json`。生成后必须上传到微信素材库才能使用（见下方「图片上传」）。
+
+## 图片上传
+
+图片必须先上传到微信素材库才能在文章中使用：
+
+```bash
+bash scripts/wx-upload-image.sh /path/to/image.jpg
+```
+
+上传后脚本返回微信 CDN 地址和 `media_id`。
+
+**不满意先删再重生成：**
+```bash
+bash scripts/wx-delete-image.sh <旧的media_id>
+# 然后重新生成和上传
+```
+
+文中直接用 CDN 地址：
+
+```html
+<img src="https://mmbiz.qpic.cn/xxx" style="width: 100%; border-radius: 8px; margin: 15px 0;" />
+```
+
+如果暂时无法上传（没配置 API），先用占位符标注图片位置，提醒用户后续手动添加：
+
+```html
+<!-- TODO: 在此处添加图片 - {图片描述} -->
+```
+
+## 图片规格
+
+- 封面图：900×383（2.35:1 比例），最大 10MB
+- 正文配图：宽度 100%，建议不超过 10MB
+- 格式：JPG、PNG

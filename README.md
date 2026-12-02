@@ -5,7 +5,7 @@
 一个 AI Agent skill，帮你完成公众号内容创作的全链路。兼容 Claude Code、Cursor、Windsurf 等支持 skill 的 Agent 工具：
 
 ```
-选题 → 大纲 → 调研 → 写稿 → 打磨 → 配图 → 排版 → 发布 → 复盘 → 多平台同步
+选题 → 大纲 → 调研 → 写稿 → 打磨 → 配图 → 排版 → 发布 → 复盘
 ```
 
 支持**全自动**（无人值守）和**半自动**（交互式确认）两种模式。
@@ -19,12 +19,11 @@
 | 📡 选题 | 三模式扫描（热点速报/深度选题/预判选题）、Reddit 信源可选 |
 | 🔍 调研 | 竞品文章、行业数据、权威引用、用户案例 |
 | ✍️ 撰写 | 大纲生成、正文撰写、多轮修改 |
-| 💎 打磨 | 去 AI 味（Humanizer + StopSlop / 内置 4 轮扫描）、文章体检报告、爆款标题、摘要 |
+| 💎 打磨 | 去 AI 味（Humanizer + StopSlop / 内置 5 轮扫描）、文章体检报告、爆款标题、摘要 |
 | 🎨 配图 | Agnes AI 一句话生成配图 |
 | 📐 排版 | 5 个精美 HTML 模板，适配微信深色/浅色模式 |
 | 🚀 发布 | API 自动发布、数据统计查询 |
 | 📊 复盘 | 阅读量/分享率分析、经验总结 |
-| 🔄 同步 | 一键同步到知乎、掘金、CSDN 等 24 平台草稿箱 |
 
 ---
 
@@ -33,7 +32,7 @@
 ### 1. 安装
 
 ```bash
-npx skills add SoulChildTc/wxmp-workflow
+npx skills add jovian-zhibai/wxmp-workflow
 ```
 
 更新到最新版本：
@@ -61,7 +60,6 @@ npx skills update wxmp-workflow
 | 全自动帮我写完直接发 | 无人值守模式 |
 | 帮我想几个标题 | 单独调用爆款标题生成器 |
 | 帮我看看文章怎么样 | 调用文章体检报告 |
-| 同步到其他平台 | 发布后同步到知乎/掘金等平台 |
 
 ---
 
@@ -80,7 +78,6 @@ cp config/wxmp.example.json config/wxmp.json
 | 去 AI 痕迹 | 可选 | Humanizer skill |
 | 写作质量打磨 | 可选 | StopSlop skill |
 | AI 生成配图 | 可选 | `agnes_api_key` |
-| 多平台同步 | 可选 | Wechatsync CLI + Chrome 扩展 |
 | Reddit 选题信源 | 可选 | rdt-cli + Chrome 登录 Reddit |
 
 获取公众号 API：微信公众平台 → 我的业务与服务 → 公众号 → 开发密钥
@@ -91,7 +88,7 @@ cp config/wxmp.example.json config/wxmp.json
 
 ## 🧹 去 AI 味增强（Humanizer + StopSlop）
 
-内置的去 AI 味规则已经覆盖了特征词、结构、风格、人味 4 个层面。如果想要更专业的效果，可以安装两个互补的工具：
+内置的去 AI 味规则覆盖 5 个层面：特征词、结构、风格、人味、可预测性/抽象度。其中前 4 个属于「明 AI 味」维度，第 5 个「可预测性/抽象度」维度（叙事占比 ≥ 70%、金句 ≤ 1、无元叙述，见 `references/wxmp-perplexity.md`）是 Humanizer/StopSlop 不覆盖的，必须独立执行。如果想要更专业的效果，可以安装两个互补的工具：
 
 ```bash
 # 去 AI 痕迹（基于维基百科 AI 写作特征检测，支持声音校准）
@@ -128,18 +125,22 @@ AI 会自动探测访问方式并缓存结果，先尝试直接访问，失败�
 
 ```
 wxmp-workflow/
-├── SKILL.md                    # skill 入口
+├── SKILL.md                    # 架构层：流程、路由、不变量（细节都在 references/）
 ├── config/
 │   ├── wxmp.example.json       # 配置模板
 │   └── connectivity.json       # 信源连通性缓存（自动生成，不提交）
-├── references/                 # 各阶段详细指引
-│   ├── wxmp-inspiration.md     # 选题（含连通性缓存机制）
-│   ├── chinese-copywriting-guidelines.md  # 中文排版规范
+├── references/                 # 各阶段详细规则（执行到对应步骤时才读）
+│   ├── wxmp-inspiration.md     # 选题（三模式 + 连通性缓存）
+│   ├── wxmp-outline.md         # 大纲
 │   ├── wxmp-research.md        # 调研
-│   ├── wxmp-writing.md         # 撰写 + 打磨 + 配图 + 排版
-│   ├── wxmp-tools.md           # 增强工具集
+│   ├── wxmp-writing.md         # 撰写正文 + 生成时约束（唯一权威副本）
+│   ├── wxmp-polish.md          # 打磨编排（顺序、卡点、子 agent 协议）
+│   ├── wxmp-tools.md           # 增强工具 + 去 AI 味规则本
+│   ├── wxmp-perplexity.md      # 低困惑度写作规范（可预测性标准）
+│   ├── wxmp-images.md          # 配图 + 图片生成命令
+│   ├── wxmp-typography.md      # 移动端排版规范
+│   ├── chinese-copywriting-guidelines.md  # 中文排版规范
 │   ├── wxmp-publishing.md      # 发布 + 复盘
-│   ├── wxmp-sync.md            # 多平台同步
 │   └── wxmp-setup.md           # 配置助手
 ├── scripts/                    # API 脚本（curl + jq）
 ├── templates/                  # 5 个精美 HTML 模板
@@ -165,9 +166,6 @@ bash scripts/wx-article-stats.sh --recent 7
 
 # AI 图片生成
 bash scripts/wx-generate-image.sh --prompt "图片描述"
-
-# 多平台同步
-wechatsync sync output/xxx.html -p zhihu,juejin,csdn
 ```
 
 ---
